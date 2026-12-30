@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="352" viewBox="0 0 1080 352" role="img" aria-labelledby="sd-teleop-title sd-teleop-desc">
+<title id="sd-teleop-title">
+        Teleoperation system diagram
+      </title>
+<desc id="sd-teleop-desc">SONIC uses PICO tracking data to send a control bundle with body, hand and neck targets to the simulator at 50 Hz. The simulator sends robot state back to SONIC at 1 kHz while running. It sends the same snapshot to the renderer and recorder, including robot and object states, the last applied action and task progress. The renderer sends stereo images to the headset and recorder. The recorder matches images to snapshots by ID. The teleop_source node sends the PICO operator mode to the recorder as teleop_state. The recorder saves the mode with each frame and skips paused frames except at the pause boundary.</desc>
+<style>
+  :root { --surface:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --soft:#f5f5f7; font-family:Arial,sans-serif }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface:#29292c; --ink:#f5f5f7; --muted:#b5b5bd; --line:#515154; --soft:#29292c }
+  }
+.sd-pico {
+  --tone: #2e9a6b;
+}
+.sd-wbc {
+  --tone: #e0b400;
+}
+.sd-sim {
+  --tone: #8e8e93;
+}
+.sd-render {
+  --tone: #6f86b5;
+}
+.sd-recorder {
+  --tone: #e5533d;
+}
+.sd-policy {
+  --tone: #8b7ff0;
+}
+.sd-node rect {
+  fill: color-mix(in srgb, var(--tone) 20%, var(--surface));
+  stroke: var(--tone);
+  stroke-width: 1.5;
+}
+.sd-name {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.sd-sub,
+.sd-hz {
+  font-size: 13px;
+  fill: var(--muted);
+}
+.sd-label {
+  font-size: 12.5px;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.sd-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.sd-dashed {
+  stroke-dasharray: 6 5;
+}
+.sd-drop {
+  stroke: var(--line);
+}
+.sd-arrow path {
+  fill: var(--muted);
+}
+.sd-packet {
+  fill: var(--tone);
+  stroke: var(--soft);
+  stroke-width: 1.5;
+}
+.sd-tick {
+  fill: var(--tone);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sd-tick var(--tick) ease-out infinite;
+}
+@keyframes sd-tick {
+  0% {
+    opacity: 1;
+    transform: scale(1.4);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-packet {
+    display: none;
+  }
+  .sd-tick {
+    animation: none;
+  }
+}
+</style>
+<rect width="1080" height="352" rx="16" fill="var(--soft)"/>
+<defs>
+<marker id="sd-teleop-arrow" class="sd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0 0 L10 5 L0 10 z">
+</path>
+</marker>
+</defs>
+<path id="sd-teleop-e1" class="sd-edge" d="M220 90 H320" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-e2" class="sd-edge" d="M490 90 H590" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-e3" class="sd-edge" d="M760 90 H860" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-state" class="sd-edge sd-dashed" d="M710 130 V170 H440 V130" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-loop" class="sd-edge" d="M1030 90 H1062 V225 H22 V90 H50" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-rec0" class="sd-edge sd-drop" d="M100 130 V280" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-rec2" class="sd-edge sd-drop" d="M640 130 V280" marker-end="url(#sd-teleop-arrow)">
+</path>
+<path id="sd-teleop-rec3" class="sd-edge sd-drop" d="M910 130 V280" marker-end="url(#sd-teleop-arrow)">
+</path>
+<text class="sd-label" x="270" y="114">Body poses,</text>
+<text class="sd-label" x="270" y="129">hand and neck</text>
+<text class="sd-label" x="270" y="144">targets</text>
+<text class="sd-label" x="540" y="114">Control bundle</text>
+<text class="sd-label" x="810" y="114">Snapshot</text>
+<text class="sd-label" x="575" y="188">Robot state · 1 kHz</text>
+<text class="sd-label" x="540" y="243">Stereo video</text>
+<text class="sd-label" x="194" y="258">teleop_state (operator mode)</text>
+<text class="sd-label" x="681" y="258">Snapshot</text>
+<text class="sd-label" x="956" y="258">Stereo RGB</text>
+<g class="sd-node sd-pico">
+<rect x="50" y="50" width="170" height="80" rx="14">
+</rect>
+<text class="sd-name" x="63" y="76">PICO Headset</text>
+<text class="sd-hz" x="63" y="116">100 Hz</text>
+<circle class="sd-tick" cx="202" cy="112" r="4" style="--tick: 0.8s">
+</circle>
+</g>
+<g class="sd-node sd-wbc">
+<rect x="320" y="50" width="170" height="80" rx="14">
+</rect>
+<text class="sd-name" x="333" y="76">SONIC WBC</text>
+<text class="sd-hz" x="333" y="116">50 Hz</text>
+<circle class="sd-tick" cx="472" cy="112" r="4" style="--tick: 1.2s">
+</circle>
+</g>
+<g class="sd-node sd-sim">
+<rect x="590" y="50" width="170" height="80" rx="14">
+</rect>
+<text class="sd-name" x="603" y="76">Physics Sim</text>
+<text class="sd-hz" x="603" y="116">1000 Hz</text>
+<circle class="sd-tick" cx="742" cy="112" r="4" style="--tick: 0.4s">
+</circle>
+</g>
+<g class="sd-node sd-render">
+<rect x="860" y="50" width="170" height="80" rx="14">
+</rect>
+<text class="sd-name" x="873" y="76">Renderer</text>
+<text class="sd-hz" x="873" y="116">50 Hz</text>
+<circle class="sd-tick" cx="1012" cy="112" r="4" style="--tick: 1.2s">
+</circle>
+</g>
+<g class="sd-node sd-recorder">
+<rect x="50" y="280" width="980" height="56" rx="14">
+</rect>
+<text class="sd-name" x="64" y="305">Data Recorder</text>
+<text class="sd-hz" x="64" y="323">50 Hz · states, applied actions, task progress, stereo RGB</text>
+<circle class="sd-tick" cx="1012" cy="318" r="4" style="--tick: 1.2s">
+</circle>
+</g>
+<circle class="sd-packet sd-pico" r="4.5">
+<animateMotion dur="1s" begin="0s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M220 90 H320"/>
+</circle>
+<circle class="sd-packet sd-wbc" r="4.5">
+<animateMotion dur="1.4s" begin="0.5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M490 90 H590"/>
+</circle>
+<circle class="sd-packet sd-sim" r="4.5">
+<animateMotion dur="0.7s" begin="1s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M760 90 H860"/>
+</circle>
+<circle class="sd-packet sd-sim" r="4.5">
+<animateMotion dur="2s" begin="1.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M710 130 V170 H440 V130"/>
+</circle>
+<circle class="sd-packet sd-render" r="4.5">
+<animateMotion dur="3.6s" begin="1.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M1030 90 H1062 V225 H22 V90 H50"/>
+</circle>
+<circle class="sd-packet sd-pico" r="4.5">
+<animateMotion dur="1.6s" begin="0s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M100 130 V280"/>
+</circle>
+<circle class="sd-packet sd-sim" r="4.5">
+<animateMotion dur="1.6s" begin="0.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M640 130 V280"/>
+</circle>
+<circle class="sd-packet sd-render" r="4.5">
+<animateMotion dur="1.6s" begin="0.8999999999999999s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" path="M910 130 V280"/>
+</circle>
+</svg>

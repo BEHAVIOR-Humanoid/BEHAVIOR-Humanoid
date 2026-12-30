@@ -1,0 +1,91 @@
+# =============================================================================
+# Behavior Humanoid: data and generated results
+# =============================================================================
+
+# Recorded episodes (RECORDER_OUT_DIR default)
+/collected_data/
+
+# Replay videos, metrics and summaries written by the replay/eval tools
+/replay_videos/
+/replays/
+/replay_async_results/
+/replay_sync_results/
+/inference_sync_results/
+/state_replay_sync_results/
+/action_replay_sync_results/
+/state_replay_demos/
+/rollouts/
+/wrist_camera_check/
+
+# Training runs and downloaded checkpoints
+/ckpt/
+
+# Assets are not in git. The whole of assets/ (G1 description, SONIC ONNX checkpoints,
+# object and scene packs) is distributed as the Hugging Face dataset
+# Stanford-Behavior-Humanoid/Assets; see README "Assets and checkpoints".
+/assets/
+/objects/
+/scenes/
+
+# The vendor scene-pack ingest pipeline lives outside this repository.
+/tools/
+
+# Local working notes
+/notes/
+
+# =============================================================================
+# Runtime output
+# =============================================================================
+
+# Dora dataflow output
+/dataflows/out/
+/out/
+
+# MuJoCo runtime log
+MUJOCO_LOG.TXT
+
+# =============================================================================
+# Python
+# =============================================================================
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+pip-wheel-metadata/
+
+/.venv/
+/venv/
+/env/
+/ENV/
+
+.ipynb_checkpoints/
+
+# =============================================================================
+# Local configuration and editor/OS files
+# =============================================================================
+
+.env
+.env.*
+!.env.example
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

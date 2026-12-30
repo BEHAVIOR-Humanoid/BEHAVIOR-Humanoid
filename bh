@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+SELF_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+BH_ROOT="${BH_ROOT:-$SELF_DIR}"
+BH_CONDA_ENV="${BH_CONDA_ENV:-bh}"
+
+usage() {
+  cat <<EOF
+Usage:
+  ./bh                       Install Simulator or Policy, run checks and teleoperate.
+                             Open asset and dataset downloads.
+  ./bh teleop [flags...]     Start teleoperation and record successful episodes.
+  ./bh tasks [--scene Office]
+  ./bh info ACTIVITY [--problem N]
+  ./bh doctor [--mode core|mujoco|isaac|teleop]
+  ./bh demo [--activity tap_beer] [--seed 0] [--steps 5]
+  ./bh inspect --dataset EPISODE
+  ./bh validate --all [--simulate --seeds 0 1]
+  ./bh --config FILE.toml teleop [flags...]
+  ./bh help
+
+Examples:
+  ./bh teleop -a tap_beer -o collected_data --author alice
+  ./bh teleop -m smpl --variant low_latency
+  ./bh teleop --help
+
+Environment overrides:
+  BH_CONDA_ENV       conda env to activate (default: bh)
+  CONDA_BASE         conda install root
+  BH_SKIP_CONDA=1    skip conda activation
+  BH_ROOT            repo root override
+  BHP_REPO_ROOT      Policy checkout for Install Environment > Policy
+
+Most workflow configs can be set either as backend flags or as environment
+variables before calling bh. Command-line flags passed after the subcommand win.
+EOF
+}
+
+die() {
+  echo "[bh] error: $*" >&2
+  exit 2
+}
+
+is_help_request() {
+  [[ "${1:-}" == "-h" || "${1:-}" == "--help" || "${1:-}" == "help" ]]
+}
+
+find_conda_base() {
+  if [[ -n "${CONDA_BASE:-}" ]]; then
+    [[ -f "$CONDA_BASE/etc/profile.d/conda.sh" ]]
+    return
+  fi
+
+  local cand hook="${CONDA_SH:-}" exe="${CONDA_EXE:-$(command -v conda || true)}"
+  if [[ -f "$exe" ]]; then exe="$(readlink -f "$exe")"; fi
+  for cand in "${hook%/etc/profile.d/conda.sh}" "${exe%/*/*}" \
+              "$HOME/miniforge3" /opt/miniforge3 /opt/homebrew/Caskroom/miniforge/base \
+              "$HOME/miniconda3" /opt/miniconda3 "$HOME/anaconda3" /opt/anaconda3; do
+    if [[ -n "$cand" && -f "$cand/etc/profile.d/conda.sh" ]]; then
+      CONDA_BASE="$(cd "$cand" && pwd)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+activate_conda_env() {
+  if [[ "${BH_SKIP_CONDA:-0}" == "1" ]]; then
+    return 0
+  fi
+
+  if [[ "${CONDA_DEFAULT_ENV:-}" == "$BH_CONDA_ENV" ]]; then
+    return 0
+  fi
+
+  find_conda_base || die "cannot find conda. Set CONDA_BASE=/path/to/conda or use BH_SKIP_CONDA=1 inside an already configured shell."
+  # shellcheck disable=SC1091
+  source "$CONDA_BASE/etc/profile.d/conda.sh"
+  conda activate "$BH_CONDA_ENV"
+}
+
+main() {
+  if [[ $# == 0 && -t 0 && -t 1 && "${TERM:-}" != dumb ]]; then
+    unset PYTHONHOME
+    if ! command -v python3 >/dev/null; then
+      activate_conda_env
+    fi
+    if find_conda_base; then export CONDA_BASE; fi
+    cd "$BH_ROOT"
+    export BH_ROOT="$PWD"
+    exec python3 -B -m behavior_humanoid.tui.launcher "$SELF"
+  fi
+
+  local cmd="${1:-help}"
+  shift || true
+  if [[ "$cmd" == teleop || "$cmd" == --config ]]; then
+    unset VIRTUAL_ENV PYTHONHOME
+  fi
+
+  case "$cmd" in
+    -h|--help|help)
+      usage
+      ;;
+    tasks|info|doctor|demo|inspect|validate|--config)
+      activate_conda_env
+      export BH_ROOT PYTHONPATH="$BH_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+      local python=python
+      if [[ "$cmd" == --config && "${CONDA_DEFAULT_ENV:-}" == "$BH_CONDA_ENV" && -n "${CONDA_PREFIX:-}" ]]; then
+        python="$CONDA_PREFIX/bin/python"
+      fi
+      exec "$python" -m behavior_humanoid.cli "$cmd" "$@"
+      ;;
+    teleop)
+      if ! is_help_request "${1:-}"; then
+        activate_conda_env
+      fi
+      cd "$BH_ROOT"
+      export BH_ROOT="$PWD" PYTHONUNBUFFERED="${PYTHONUNBUFFERED:-1}"
+      exec bash scripts/run_teleop_1k.sh "$@"
+      ;;
+    *)
+      usage >&2
+      die "unknown command: $cmd"
+      ;;
+  esac
+}
+
+main "$@"

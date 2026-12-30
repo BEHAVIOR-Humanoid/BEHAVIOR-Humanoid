@@ -1,0 +1,227 @@
+# Live PICO SMPL teleop
+#
+# sim_1k runs one PD substep per millisecond and sends state to sonic_wbc,
+# which computes control bundles at 50 Hz. On each 50 Hz cycle, sim_1k sends
+# a record_snapshot to the renderer and recorder. The renderer sends
+# vision_frame to pico_stream for the headset.
+#
+# Launch from the repo root with ./bh teleop.
+
+nodes:
+  - id: teleop_source
+    path: ../behavior_humanoid/nodes/teleop_source.py
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+    inputs:
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      # Snap teleop back to idle whenever the sim resets (manual or auto).
+      reset_event: sim_1k/reset_event
+    outputs:
+      - pause_ack
+      - pause_request
+      - xrt_raw_body_poses
+      - hand_left
+      - hand_right
+      - neck
+      - teleop_state
+      - reset_request
+
+  - id: sonic_wbc
+    path: ../behavior_humanoid/nodes/sonic_wbc.py
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      # Use the same SONIC variant for the encoder, decoder and recording metadata.
+      SIM_SONIC_VARIANT: "${SIM_SONIC_VARIANT:-release}"
+      SIM_DEVICE: "${SIM_DEVICE:-cuda:0}"
+      # The heading anchor is latched ONCE per episode from the robot's base quat,
+      # so it must never be seeded from a pre-reset state. `state` and `reset_event`
+      # are separate Dora edges and Dora does not order across channels, so without
+      # this a stale state can land after the reset and pin the anchor to the
+      # PREVIOUS episode's heading (the ~1/10 spin at episode start).
+      SIM_REQUIRE_STATE_GENERATION: "1"
+    inputs:
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      tick: dora/timer/millis/20
+      xrt_raw_body_poses: teleop_source/xrt_raw_body_poses
+      hand_left: teleop_source/hand_left
+      hand_right: teleop_source/hand_right
+      neck: teleop_source/neck
+      teleop_state: teleop_source/teleop_state
+      # Robot state feedback at 1 kHz while running; 50 Hz while frozen.
+      state: sim_1k/state
+      reset_event: sim_1k/reset_event
+    outputs:
+      - control_bundle
+      - pause_ack
+
+  # Physics runs in its own process so each step can finish without waiting for a frame.
+  - id: sim_1k
+    path: ../behavior_humanoid/nodes/sim_1k_physics.py
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      # scripts/run_teleop_1k.sh exports the selected BHDDL activity.
+      SIM_BHDDL_ACTIVITY: "${SIM_BHDDL_ACTIVITY:-pick_grocery_from_left_shelf_to_cart}"
+      # Which problem<N>.bhddl of the task; same on every node that builds the scene.
+      SIM_BHDDL_PROBLEM: "${SIM_BHDDL_PROBLEM:-0}"
+      SIM_EPISODE_MAX_TICKS: "${SIM_EPISODE_MAX_TICKS:-30000}"
+      SIM_MAX_COLLISIONS: "${SIM_MAX_COLLISIONS:-0}"
+      SIM_MAX_TICKS_WITHOUT_GOAL: "${SIM_MAX_TICKS_WITHOUT_GOAL:-30000}"
+      SIM_RESET_ON_SUCCESS: "${SIM_RESET_ON_SUCCESS:-1}"
+      # Confirm the goal for one second (50 evaluation ticks), then save/reset
+      # immediately without adding a post-success recording tail.
+      BH_GOAL_HOLD_TICKS: "${BH_GOAL_HOLD_TICKS:-50}"
+      SIM_RESET_AFTER_SUCCESS_S: "${SIM_RESET_AFTER_SUCCESS_S:-0}"
+      # Hold the first state until the renderer reports it can draw. Without this the
+      # renderer's boot (Isaac: 25-40 s) runs while physics is already going, and the
+      # first thing on screen is an episode in progress. Set to 0 to go back to that.
+      SIM_WAIT_RENDER_READY: "${SIM_WAIT_RENDER_READY:-1}"
+      SIM_RENDER_READY_TIMEOUT_S: "${SIM_RENDER_READY_TIMEOUT_S:-180}"
+    inputs:
+      pause_request: teleop_source/pause_request
+      pause_ack_isaac_viewer: isaac_viewer/pause_ack
+      pause_ack_pico_stream: pico_stream/pause_ack
+      pause_ack_recorder: recorder/pause_ack
+      pause_ack_renderer: renderer/pause_ack
+      pause_ack_sonic_wbc: sonic_wbc/pause_ack
+      pause_ack_teleop_source: teleop_source/pause_ack
+      # Self-paces a 1000 Hz internal loop (time.sleep) and drains these inputs
+      # via node.try_recv(). Apply complete bundles on the next physics step;
+      # record a snapshot with the applied bundle on each cycle_tick.
+      # Closes the 50 Hz cycle. dora shares one timer per interval, so this is the
+      # same tick SONIC (and the renderer) receive: snapshots land with SONIC's reads.
+      cycle_tick:
+        source: dora/timer/millis/20
+        queue_size: 1
+      control_bundle: sonic_wbc/control_bundle
+      reset_request: teleop_source/reset_request
+      reset_request_kbd: isaac_viewer/reset_request
+      # Startup handshake (the other half of scene_ready below).
+      render_ready: renderer/render_ready
+    outputs:
+      - pause_control
+      - pause_snapshot
+      - scene_ready
+      - record_snapshot
+      - state
+      - rest_poses
+      - reset_event
+
+  # The renderer draws the latest physics snapshot on the shared 50 Hz tick.
+  - id: renderer
+    path: /bin/bash
+    args: -c ${BH_RENDERER_CMD}
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      BH_RENDERER_CMD: "exec ${BH_PYTHON:-python} -u ../behavior_humanoid/nodes/isaac_renderer.py"
+      BH_ISAAC_RENDER_MODE: "${BH_ISAAC_RENDER_MODE:-quality}"
+      SIM_BHDDL_ACTIVITY: "${SIM_BHDDL_ACTIVITY:-pick_grocery_from_left_shelf_to_cart}"
+      SIM_BHDDL_PROBLEM: "${SIM_BHDDL_PROBLEM:-0}"
+      # Render only current-generation sim state, so the boundary never shows a
+      # pre-reset pose paired with post-reset objects (cosmetic, but free).
+      SIM_REQUIRE_OBSERVATION_GENERATION: "1"
+      # isaac_viewer displays the stereo and follow-camera frames. Kit owns free orbit.
+      SIM_EMIT_VISION_3RD: "${SIM_EMIT_VISION_3RD:-1}"
+      SIM_EMIT_VISION_EGO: "${SIM_EMIT_VISION_EGO:-1}"
+      SIM_EMIT_VISION_DEBUG: "${SIM_EMIT_VISION_DEBUG:-0}"
+    inputs:
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      tick:
+        source: dora/timer/millis/20
+        queue_size: 1
+      # Keep only the newest bundle. Dora 0.5 serves inputs round-robin, so with a deeper
+      # queue a renderer slower than 50 Hz applies one bundle per frame and falls further
+      # behind. Bundles carry only the parts that moved: a dropped one can leave a part one
+      # report stale until it moves again (as before snapshots). Physics re-reports every
+      # part on startup, reset, render_ready and pause.
+      record_snapshot:
+        source: sim_1k/record_snapshot
+        queue_size: 1
+      rest_poses: sim_1k/rest_poses
+      reset_event: sim_1k/reset_event
+      # Isaac reads the assembled scene XML from this message.
+      scene_ready: sim_1k/scene_ready
+    outputs:
+      - pause_ack
+      - render_ready   # "I can draw the next pose" — releases sim_1k
+      - vision_frame
+      - vision_3rd     # optional follow camera
+
+  - id: pico_stream
+    path: ../behavior_humanoid/nodes/pico_stream.py
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      MALLOC_MMAP_THRESHOLD_: "134217728"   # 128 MB
+      MALLOC_TRIM_THRESHOLD_: "134217728"   # 128 MB
+    inputs:
+      reset_event: sim_1k/reset_event
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      vision_frame: renderer/vision_frame
+    outputs:
+      - pause_ack
+  - id: recorder
+    path: ../behavior_humanoid/nodes/data_recorder.py
+    env:
+      RECORDER_RGB_WAIT_MS: "${RECORDER_RGB_WAIT_MS:-250}"
+      RECORDER_RGB_BUFFER: "${RECORDER_RGB_BUFFER:-32}"
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      # Names the session folder <SIM_BHDDL_ACTIVITY>_<timestamp>. MUST match the
+      # sim_1k node's value (each Dora node has its own env), or recordings
+      # land in a folder named after the wrong task. Same default + shell override.
+      SIM_BHDDL_ACTIVITY: "${SIM_BHDDL_ACTIVITY:-pick_grocery_from_left_shelf_to_cart}"
+      # Which problem<N>.bhddl of the task; same on every node that builds the scene.
+      SIM_BHDDL_PROBLEM: "${SIM_BHDDL_PROBLEM:-0}"
+      # Per-episode dirs land under collected_data/; override per run.
+      RECORDER_OUT_DIR: "${RECORDER_OUT_DIR:-../collected_data}"
+      # Author string written into each episode's data.npz metadata.
+      RECORDER_AUTHOR: "${RECORDER_AUTHOR:-dora-rs recorder}"
+      # Snapshots arrive at 50 Hz; this must stay 50 in the live snapshot graph.
+      # It is also rgb.mp4's frame rate (one video frame per row).
+      RECORDER_HZ: "${RECORDER_HZ:-50}"
+      # Per-eye downscale of recorded RGB (rgb.mp4 only — does NOT affect the
+      # PICO stream, which is rendered upstream). "" keeps native 640x360/eye.
+      # With the default yuv420p both stereo dimensions must stay even.
+      RECORDER_RESIZE: "${RECORDER_RESIZE:-424x240}"
+      # rgb.mp4 encoder. crf is the quality knob (lower = better; 14 measures ~40 dB
+      # PSNR against the JPEGs this replaced, at a third of the bytes). The preset
+      # must stay fast: encoding shares the box with a 1 kHz sim and the renderer.
+      RECORDER_VIDEO_CRF: "${RECORDER_VIDEO_CRF:-14}"
+      RECORDER_VIDEO_PRESET: "${RECORDER_VIDEO_PRESET:-veryfast}"
+      RECORDER_VIDEO_PIX_FMT: "${RECORDER_VIDEO_PIX_FMT:-yuv420p}"
+      SIM_SONIC_VARIANT: "${SIM_SONIC_VARIANT:-release}"
+    inputs:
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      # Atomic state bundles drive rows; images are joined by snapshot ID.
+      record_snapshot:
+        source: sim_1k/record_snapshot
+        queue_size: 512
+      rgb_timeout: dora/timer/millis/20
+      reset_event: sim_1k/reset_event
+      vision_frame: renderer/vision_frame
+      vision_3rd: renderer/vision_3rd
+      # Action fields come from the snapshot's last-applied SONIC bundle.
+      teleop_state: teleop_source/teleop_state
+      # Save the assembled scene XML with the episode.
+      scene_ready: sim_1k/scene_ready
+    outputs:
+      - pause_ack
+
+  - id: isaac_viewer
+    path: ../behavior_humanoid/nodes/isaac_viewer.py
+    env:
+      SIM_COORDINATED_PAUSE: "${SIM_COORDINATED_PAUSE:-1}"
+      SIM_EMIT_VISION_EGO: "${SIM_EMIT_VISION_EGO:-1}"
+      SIM_EMIT_VISION_3RD: "${SIM_EMIT_VISION_3RD:-1}"
+    outputs:
+      - pause_ack
+      - reset_request
+    inputs:
+      reset_event: sim_1k/reset_event
+      pause_control: sim_1k/pause_control
+      pause_snapshot: sim_1k/pause_snapshot
+      vision_frame: renderer/vision_frame
+      vision_3rd: renderer/vision_3rd

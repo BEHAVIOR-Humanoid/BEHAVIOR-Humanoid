@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "behavior-humanoid"
+version = "0.1.0"
+description = "Unitree G1 teleoperation with Dora and synchronous policy evaluation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+keywords = ["humanoid", "teleoperation", "simulation", "benchmark", "mujoco", "dora-rs"]
+dependencies = [
+    "dora-rs==0.5.0",
+    "pyarrow",
+    "orjson",
+    "numpy<2",
+    "opencv-python",
+    "scipy",
+    "imageio",
+    "imageio-ffmpeg",
+    "huggingface_hub>=0.36.2",
+    "av",
+]
+
+[project.optional-dependencies]
+mujoco = ["mujoco>=3.2", "gymnasium>=1"]
+test = ["pytest", "pillow"]
+
+[project.urls]
+Repository = "https://github.com/Behavior-Humanoid/Behavior-Humanoid"
+BHDDL = "https://github.com/Behavior-Humanoid/BHDDL"
+
+[tool.setuptools.packages.find]
+include = ["behavior_humanoid*"]
+
+[tool.setuptools.package-data]
+behavior_humanoid = ["assets/*.npz"]
+"behavior_humanoid.sonic" = ["sonic_utils/human_data/*.npz", "sonic_utils/human_data/human_joints_info.pkl"]

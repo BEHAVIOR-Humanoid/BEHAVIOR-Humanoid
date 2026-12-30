@@ -1,0 +1,8 @@
+[teleop]
+activity = "tap_beer"
+problem = 0
+seed = 42
+device = "cuda:0"
+solver = "newton"
+variant = "release"
+goal_hold_ticks = 50

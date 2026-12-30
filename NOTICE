@@ -1,0 +1,28 @@
+BEHAVIOR Humanoid
+Copyright (c) 2026 The BEHAVIOR Humanoid Team
+Licensed under the MIT License (see LICENSE).
+
+This repository contains code and data derived from third-party projects. Their notices
+and licenses apply to those files:
+
+- behavior_humanoid/sonic/sonic_utils/trl/utils/rotation_conversion.py
+  Derived from PyTorch3D, Copyright (c) Facebook, Inc. and its affiliates, BSD license:
+  https://github.com/facebookresearch/pytorch3d/blob/main/LICENSE
+
+- behavior_humanoid/sonic/sonic_utils/trl/utils/kornia_transform.py
+  behavior_humanoid/sonic/sonic_utils/trl/utils/torch_transform.py
+  Geometric transform helpers derived from Kornia (Apache License 2.0,
+  https://github.com/kornia/kornia/blob/main/LICENSE), as used by the GEAR-SONIC
+  controller's deployment code.
+
+- behavior_humanoid/sonic/ (SonicPolicy) and assets/SONIC_ckpts/ (distributed separately)
+  Run the SONIC whole-body controller; the ONNX checkpoints are redistributed under the
+  terms of their original release.
+
+- assets/g1/ (distributed separately)
+  Unitree G1 robot description (meshes and MJCF) from Unitree Robotics, extended here
+  with the Twist2 neck and wrist cameras.
+
+- bhddl/ (git submodule)
+  BHDDL, derived from BDDL, Copyright (c) 2021 Stanford Vision and Learning Lab,
+  MIT License (see bhddl/LICENSE).

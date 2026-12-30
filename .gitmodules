@@ -1,0 +1,4 @@
+[submodule "bhddl"]
+	path = bhddl
+	url = https://github.com/Behavior-Humanoid/BHDDL.git
+	branch = main
